@@ -1,5 +1,8 @@
 """Deploy AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF on SageMaker with llama.cpp.
 
+Requirements (not part of agent-reach's own dependencies):
+    pip install sagemaker boto3
+
 Usage:
     python scripts/deploy_qwen_sagemaker.py            # deploy, test, then delete endpoint
     KEEP_ENDPOINT=1 python scripts/deploy_qwen_sagemaker.py   # keep it running
@@ -75,11 +78,19 @@ def main() -> None:
     model_builder.build()
 
     # First start downloads ~21 GB of weights, hence the long timeout.
-    predictor = model_builder.deploy(
-        initial_instance_count=1,
-        instance_type=INSTANCE_TYPE,
-        container_timeout_in_seconds=1800,
-    )
+    try:
+        predictor = model_builder.deploy(
+            initial_instance_count=1,
+            instance_type=INSTANCE_TYPE,
+            container_timeout_in_seconds=1800,
+        )
+    except BaseException:
+        # The endpoint may already exist and be billing even though deploy() failed.
+        print(
+            "deploy() failed: check SageMaker > Inference > Endpoints in the console "
+            "and delete any endpoint this run created."
+        )
+        raise
 
     try:
         res = predictor.invoke(
