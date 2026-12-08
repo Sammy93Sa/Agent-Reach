@@ -13,8 +13,11 @@ Usage:
 Environment variables:
     SAGEMAKER_ROLE_ARN  IAM role for SageMaker (falls back to execution role,
                         then to the IAM role named "sagemaker_execution_role").
-    INSTANCE_TYPE       Default ml.g6e.xlarge (1x L40S, 48 GB) - fits the ~21 GB
-                        Q4_K_M model plus a long context.
+    INSTANCE_TYPE       Default ml.g6e.xlarge (1x L40S, 48 GB). The Q4_K_M weights
+                        are ~38.6 GB (two shards: 24.5 + 14.1 GB), leaving ~9 GB
+                        for KV cache and buffers at the 16k context below. Do not
+                        use a single 24 GB GPU (e.g. ml.g6.2xlarge); for more
+                        headroom use ml.g6e.12xlarge or the IQ4_XS quant (~35 GB).
     KEEP_ENDPOINT       Set to 1 to skip deleting the endpoint at the end.
 """
 
@@ -80,7 +83,7 @@ def main() -> None:
     )
     model_builder.build()
 
-    # First start downloads ~21 GB of weights, hence the long timeout.
+    # First start downloads ~38.6 GB of weights, hence the long timeout.
     try:
         predictor = model_builder.deploy(
             initial_instance_count=1,
