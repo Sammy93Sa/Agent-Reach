@@ -1,7 +1,10 @@
 """Deploy AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF on SageMaker with llama.cpp.
 
-Requirements (not part of agent-reach's own dependencies):
-    pip install sagemaker boto3
+Requirements (not part of agent-reach's own dependencies). Needs SageMaker
+Python SDK v3 (v2 lacks the sagemaker.core / ModelServer.LLAMACPP APIs);
+use a separate virtualenv and -U so an existing v2 install gets upgraded:
+    python -m venv .venv-sagemaker && . .venv-sagemaker/bin/activate
+    pip install -U "sagemaker>=3,<4" boto3
 
 Usage:
     python scripts/deploy_qwen_sagemaker.py            # deploy, test, then delete endpoint
