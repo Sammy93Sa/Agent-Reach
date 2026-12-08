@@ -1,0 +1,7 @@
+{"schema_version": 1, "ok": true, "channel": "twitter", "action": "tweets", "items": [
+ {"title": null, "url": "https://x.com/sammy93sa/status/1", "author": "sammy93sa", "published_at": "2026-11-01T18:10:00Z", "text": "٣٫٢٪ نمو الاقتصاد السعودي غير النفطي 📈\nوش يعني هذا لك؟ يعني فرص أكثر في القطاع الخاص\n#الاقتصاد_السعودي", "raw": {"likes": "1.2K", "retweets": 300, "replies": 45}},
+ {"title": null, "url": "https://x.com/sammy93sa/status/2", "author": "sammy93sa", "published_at": "2026-11-02T06:00:00Z", "text": "هل الذكاء الاصطناعي بياخذ وظيفتك؟ 🤖", "raw": {"likes": 80, "retweets": 5, "replies": 30}},
+ {"title": null, "url": "https://x.com/sammy93sa/status/3", "author": "sammy93sa", "published_at": "2026-11-03T19:00:00Z", "text": "New open-weight model beats GPT on Arabic benchmarks. Big deal for the region. https://example.com", "raw": {"likes": 40, "retweets": 10, "replies": 2}},
+ {"title": null, "url": "https://x.com/sammy93sa/status/4", "author": "sammy93sa", "published_at": "2026-11-04T19:30:00Z", "text": "RT @someone: retweeted text", "raw": {"likes": 0}},
+ {"title": null, "url": "https://x.com/sammy93sa/status/5", "author": "sammy93sa", "published_at": "2026-11-04T20:00:00Z", "text": "@friend اتفق معك تماماً", "raw": {"likes": 3}}
+]}
