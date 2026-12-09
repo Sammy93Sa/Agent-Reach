@@ -1,0 +1,15 @@
+{
+  "layout": "list",
+  "lang": "en",
+  "size": "square",
+  "kicker": "AI · example",
+  "title": "5 AI tools every Saudi founder should know",
+  "points": [
+    "Claude Code for building internal tools",
+    "ALLaM for Arabic-first chat",
+    "HUMAIN data centres for local compute",
+    "Hugging Face for open models",
+    "Agent Reach for research"
+  ],
+  "source": "Example — put the primary source link here"
+}

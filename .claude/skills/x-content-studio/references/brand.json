@@ -1,0 +1,18 @@
+{
+  "handle": "sammy93sa",
+  "name": "Sammy",
+  "colors": {
+    "background": "#0B1F1A",
+    "surface": "#12302A",
+    "text": "#F4F1E8",
+    "muted": "#A9B8B1",
+    "accent": "#C9A227",
+    "accent_2": "#3FB68B"
+  },
+  "fonts": {
+    "arabic": ["IBM Plex Sans Arabic", "Noto Kufi Arabic", "Noto Sans Arabic", "Noto Naskh Arabic", "Tahoma", "Arial"],
+    "latin": ["Inter", "IBM Plex Sans", "Segoe UI", "Helvetica Neue", "Arial"]
+  },
+  "logo": null,
+  "footer_note": ""
+}

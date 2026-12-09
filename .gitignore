@@ -16,3 +16,6 @@ build/
 # Claude Code personal permission settings — local only, never commit
 .claude/settings.local.json
 uv.lock
+
+# Raw competitor tweet dumps (re-fetchable, can be large)
+content/competitors/raw/
