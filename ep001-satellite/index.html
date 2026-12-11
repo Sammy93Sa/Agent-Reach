@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>آخر 24 ساعة · 001</title>
+<style>
+@font-face{font-family:'Cairo';font-weight:600;src:url('fonts/cairo-arabic-600.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Cairo';font-weight:600;src:url('fonts/cairo-latin-600.woff2') format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Barlow Condensed';font-weight:300;src:url('fonts/BarlowCondensed-Light.ttf')}
+@font-face{font-family:'Plex Mono';font-weight:400;src:url('fonts/IBMPlexMono-Regular.ttf')}
+html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;background:#000;overflow:hidden}
+canvas#gl,svg#ov{position:absolute;left:0;top:0;width:1080px;height:1920px}
+.mono{font-family:'Plex Mono',monospace;font-size:24px;letter-spacing:.04em;color:rgba(255,255,255,.78);position:absolute;white-space:nowrap}
+#read{position:absolute;left:64px;top:150px;width:700px;color:#FFBE55}
+#rv{font-family:'Barlow Condensed',sans-serif;font-weight:300;font-size:230px;line-height:.95;letter-spacing:-.01em;white-space:nowrap;direction:ltr}
+#rv.ar{font-family:'Cairo',sans-serif;font-weight:600;font-size:132px;line-height:1.1;direction:rtl;text-align:left}
+#rs{font-family:'Cairo',sans-serif;font-weight:600;font-size:44px;color:rgba(255,255,255,.82);margin-top:6px;direction:rtl;text-align:left}
+#strip{position:absolute;right:56px;bottom:250px;width:900px;direction:rtl;text-align:right;font-family:'Cairo',sans-serif;font-weight:600;font-size:52px;line-height:1.5;color:#fff;
+  padding:14px 26px 14px 10px;border-right:3px solid #fff;background:linear-gradient(to left,rgba(0,0,0,.72),rgba(0,0,0,0))}
+#scan{position:absolute;left:0;width:1080px;height:2px;background:rgba(255,255,255,.4);top:-10px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" width="1080" height="1920"></canvas>
+  <svg id="ov" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
+    <g id="grat" fill="none" stroke="#fff" stroke-width="1"></g>
+    <g id="dim" fill="none" stroke="#fff" stroke-width="1.2"></g>
+    <g id="gold" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"></g>
+    <g id="hz" fill="none" stroke="#fff" stroke-width="2"></g>
+    <g id="ret" fill="none" stroke="#fff" stroke-width="2.4"></g>
+    <g id="sbar" fill="none" stroke="#fff" stroke-width="2"></g>
+  </svg>
+  <div id="scan"></div>
+  <div class="mono" id="i_alt" style="left:64px;top:64px"></div>
+  <div class="mono" id="i_utc" style="right:64px;top:64px;text-align:right"></div>
+  <div id="read"><div id="rv"></div><div id="rs"></div></div>
+  <div id="strip"></div>
+  <div class="mono" id="i_scale" style="left:64px;bottom:150px"></div>
+  <div class="mono" id="i_cred" style="left:64px;bottom:104px;font-size:20px;color:rgba(255,255,255,.55)">IMAGERY NASA BLUE MARBLE · OUTLINES NATURAL EARTH</div>
+</div>
+<script src="scenes.js"></script>
+<script src="outlines.js"></script>
+<script type="module">
+import * as THREE from '/node_modules/three/build/three.module.js';
+const W=1080,H=1920,R=6371,DUR=80.67,FLY=1.7,FOV=36;
+const S=window.SCENES;
+const starts=[0,5.6,17.4,29.2,36.8,43,49.2,63.8,76.4];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const eio=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const eo=t=>1-Math.pow(1-t,3);
+const D2R=Math.PI/180;
+const ll=(lon,lat)=>new THREE.Vector3(Math.cos(lat*D2R)*Math.cos(lon*D2R),Math.sin(lat*D2R),-Math.cos(lat*D2R)*Math.sin(lon*D2R));
+
+// camera keys: [lon,lat,altKm] arrival state per scene
+const K=[[46,24,2800],[54,32.5,2300],[43.5,33.2,1500],[56.4,26.6,1000],[47.5,15.8,1700],[35.2,31.8,1500],[35.6,33.9,850],[49,25,3300],[38,23,6500]];
+const OPEN=[-25,12,14000];
+const DRIFT=[ [1.2,-0.2],[-1.6,0.2],[-1.4,-0.2],[0.8,0.3],[-0.8,0.6],[0.4,0.3],[0.3,-0.2],[-0.6,0.2],[0.8,0.0] ]; // deg per scene hold (lon,lat)
+
+function camAt(t){
+  // find scene index
+  let i=0; for(let k=0;k<starts.length;k++) if(t>=starts[k]) i=k;
+  const arr=K[i];
+  const sEnd=(i+1<starts.length)?starts[i+1]:DUR;
+  // from-state
+  let from, fromDrift=0;
+  if(i===0){ from=OPEN; }
+  else { from=K[i-1]; }
+  const fly = i===0 ? 4.4 : (i===8?2.6:FLY);
+  const e=eio(seg(t,starts[i],starts[i]+fly));
+  // drift (applies on hold after arrival, and carries from previous scene's final drift)
+  const prevHold = i===0?0:1;
+  const dPrev=i===0?[0,0]:DRIFT[i-1];
+  const holdFrac=seg(t,starts[i]+fly,sEnd);
+  const dNow=DRIFT[i];
+  const sp=(a,b,u)=>{ // slerp lon/lat via vectors
+    const va=ll(a[0],a[1]).normalize(), vb=ll(b[0],b[1]).normalize();
+    const om=Math.acos(clamp(va.dot(vb),-1,1)); if(om<1e-5) return [b[0],b[1]];
+    const s=Math.sin(om); const v=va.clone().multiplyScalar(Math.sin((1-u)*om)/s).add(vb.clone().multiplyScalar(Math.sin(u*om)/s));
+    return [Math.atan2(-v.z,v.x)/D2R, Math.asin(clamp(v.y,-1,1))/D2R];
+  };
+  const fA=[from[0]+(i===0?0:dPrev[0]),from[1]+(i===0?0:dPrev[1])];
+  const tA=[arr[0]+dNow[0]*holdFrac,arr[1]+dNow[1]*holdFrac];
+  const p=sp(fA,tA,e);
+  let la=lerp(Math.log(from[2]),Math.log(arr[2]),e);
+  const dist=Math.acos(clamp(ll(fA[0],fA[1]).dot(ll(tA[0],tA[1])),-1,1))/D2R;
+  la+=Math.sin(Math.PI*e)*clamp(dist/90,0,.5)*0.9;   // hop on long flights
+  return {lon:p[0],lat:p[1],alt:Math.exp(la),flight: e>0&&e<1? Math.sin(Math.PI*e):0, scene:i, fly, tf:seg(t,starts[i],starts[i]+fly)};
+}
+
+// ---------- three scene
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H,false); renderer.setClearColor(0x000000,1);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(FOV,W/H,.0005,100);
+const loader=new THREE.TextureLoader();
+const tex=await new Promise((res,rej)=>loader.load('assets/earth.jpg',res,undefined,rej));
+tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=8; tex.wrapS=THREE.ClampToEdgeWrapping;
+const uni={map:{value:tex},uCol:{value:0},uWipe:{value:1},uT:{value:0},uDim:{value:0},uH:{value:H}};
+const earth=new THREE.Mesh(new THREE.SphereGeometry(1,256,128),new THREE.ShaderMaterial({uniforms:uni,
+ vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vP;void main(){vUv=uv;vN=normalize(mat3(modelMatrix)*normal);vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`,
+ fragmentShader:`precision highp float;uniform sampler2D map;uniform float uCol,uWipe,uT,uH;varying vec2 vUv;varying vec3 vN;varying vec3 vP;
+ float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+ void main(){vec3 c=texture2D(map,vUv).rgb;float l=dot(c,vec3(.299,.587,.114));
+  vec3 g=vec3(pow(l,.92)*1.18);g=mix(g*.92,g,smoothstep(.1,.5,l));
+  vec3 col=mix(g,c*1.0,uCol);
+  vec3 V=normalize(cameraPosition-vP);float f=clamp(dot(vN,V),0.,1.);
+  col*=mix(.28,1.,smoothstep(0.,.45,f));
+  col+=(h(gl_FragCoord.xy+uT*37.)-.5)*.035;
+  float y=gl_FragCoord.y/uH; float vis=step(1.-y,uWipe); // wipe top->bottom
+  float edge=smoothstep(0.,.03,uWipe-(1.-y));
+  gl_FragColor=vec4(col*vis,1.);}`}));
+scene.add(earth);
+const atm=new THREE.Mesh(new THREE.SphereGeometry(1.012,128,64),new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,
+ uniforms:{uA:{value:1}},
+ vertexShader:`varying vec3 vN;varying vec3 vP;void main(){vN=normalize(mat3(modelMatrix)*normal);vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`,
+ fragmentShader:`precision highp float;uniform float uA;varying vec3 vN;varying vec3 vP;void main(){vec3 V=normalize(cameraPosition-vP);float f=pow(clamp(1.-abs(dot(-vN,V)),0.,1.),3.);gl_FragColor=vec4(vec3(.62,.68,.78)*f*.55*uA,1.);}`}));
+scene.add(atm);
+
+await document.fonts.load("600 52px 'Cairo'","هلا آخر 24");
+await document.fonts.load("300 200px 'Barlow Condensed'","0123456789");
+await document.fonts.load("400 24px 'Plex Mono'","ALT KM 0123456789");
+
+// ---------- helpers
+const $=id=>document.getElementById(id);
+const G={grat:$('grat'),dim:$('dim'),gold:$('gold'),hz:$('hz'),ret:$('ret'),sbar:$('sbar')};
+const NS='http://www.w3.org/2000/svg';
+function setPaths(g,list){ // list of {d,attrs}
+  while(g.childNodes.length<list.length){ g.appendChild(document.createElementNS(NS,'path')); }
+  while(g.childNodes.length>list.length){ g.removeChild(g.lastChild); }
+  list.forEach((o,i)=>{const p=g.childNodes[i]; p.setAttribute('d',o.d); for(const k in o.a) p.setAttribute(k,o.a[k]);});
+}
+let CAMDIR=new THREE.Vector3(),DCAM=3;
+const tmp=new THREE.Vector3();
+function proj(lon,lat){
+  tmp.copy(ll(lon,lat));
+  const vis=tmp.dot(CAMDIR)>1/DCAM+0.0015;
+  tmp.project(cam);
+  return {x:(tmp.x*.5+.5)*W,y:(-tmp.y*.5+.5)*H,vis};
+}
+function ringPath(ring,frac=1,step=1){
+  const n=Math.max(2,Math.ceil(ring.length*frac)); let d='',pen=false;
+  for(let i=0;i<n;i+=step){const p=proj(ring[i][0],ring[i][1]);
+    if(p.vis){d+=(pen?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);pen=true;} else pen=false;}
+  return d;
+}
+
+// ---------- events (sound cue map exported for the mix)
+window.DUR=DUR;
+const EV=[];
+[2.6,...starts.slice(1)].forEach((t,i)=>EV.push({t:i===0?2.6:t,type:'ping',n:i}));
+starts.slice(1).forEach((t,i)=>{EV.push({t:t,type:'whine',dur:(i===7?2.6:FLY)});EV.push({t:t,type:'scan',dur:(i===7?2.6:FLY)});});
+EV.push({t:0.2,type:'scan',dur:1.2});EV.push({t:0.6,type:'whine',dur:4.4});
+for(let i=0;i<=23;i++){const u=i/23;EV.push({t:38.6+1.8*(1-Math.pow(1-u,1.9)),type:'tick'});}
+EV.push({t:40.4,type:'hit'});
+EV.push({t:62.0,type:'tickfade'});
+EV.push({t:63.8,type:'swell',dur:2.2});
+EV.push({t:79.9,type:'ping',n:9});
+window.EV=EV;
+
+function stripAt(t){
+  for(const s of S) for(const c of s.chunks) if(t>=c[0]&&t<c[1]) return {text:c[2],a:clamp((t-c[0])/.12,0,1)*clamp((c[1]-t)/.1,0,1)*0+clamp((t-c[0])/.12,0,1)};
+  return null;
+}
+const grid=[];
+function utcStr(t){
+  const base=Date.UTC(2026,11,11,2,0,0)+Math.floor(t*1000);
+  const d=new Date(base); const p=n=>String(n).padStart(2,'0');
+  return `11 DEC 2026 · ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}Z`;
+}
+
+const IDS={Iran:'364',Iraq:'368',Yemen:'887',Saudi:'682'};
+window.READY=false;
+
+function render(t){
+  const c=camAt(t);
+  const dist=1+c.alt/R; DCAM=dist;
+  const v=ll(c.lon,c.lat); CAMDIR.copy(v).normalize();
+  cam.position.copy(v.clone().multiplyScalar(dist)); cam.up.set(0,1,0); cam.lookAt(0,0,0);
+  // shift content up: view offset
+  cam.setViewOffset(W,H,0,Math.round(H*0.1),W,H);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  // grade
+  const col = seg(t,63.8,65.4) * (1-seg(t,76.4,78.2));
+  uni.uCol.value=col; uni.uT.value=Math.floor(t*24)/24;
+  uni.uWipe.value = t<0.05?0:eo(seg(t,0.15,1.5));
+  atm.material.uniforms.uA.value=uni.uWipe.value;
+  renderer.render(scene,cam);
+
+  const sc=c.scene, SD=S[sc];
+  // graticule (fades with altitude)
+  const gA=clamp(1-(c.alt-2500)/4000,0,1)*0.16*seg(t,0.8,1.6);
+  const gl=[];
+  if(gA>0.01){
+    for(let lo=-180;lo<180;lo+=10){let d='',pen=false;for(let la=-80;la<=80;la+=2){const p=proj(lo,la);if(p.vis){d+=(pen?'L':'M')+p.x.toFixed(0)+' '+p.y.toFixed(0);pen=true;}else pen=false;}gl.push({d,a:{opacity:gA}});}
+    for(let la=-80;la<=80;la+=10){let d='',pen=false;for(let lo=-180;lo<=180;lo+=2){const p=proj(lo,la);if(p.vis){d+=(pen?'L':'M')+p.x.toFixed(0)+' '+p.y.toFixed(0);pen=true;}else pen=false;}gl.push({d,a:{opacity:gA}});}
+  }
+  setPaths(G.grat,gl);
+
+  // outlines: the country named by the voice only
+  const goldList=[],dimList=[];
+  const since=t-starts[sc];
+  const draw=eo(seg(since,0.5,1.7));
+  const fadeOut = sc<8? 1-seg(starts[sc+1]-t,0,0.001)*0 : 1;
+  const addCountry=(id,frac,list,alpha)=>{const o=window.OUT[id]; if(!o)return; for(const r of o.rings){const d=ringPath(r,frac); if(d) list.push({d,a:{opacity:alpha}});}};
+  // previous scene's gold fades to dim during flight
+  if(sc>=1 && sc<=4){
+    SD.gold.forEach(id=>addCountry(id,draw,goldList,1));
+    SD.dim.forEach(id=>addCountry(id,1,dimList,0.38));
+    if(sc>=2 && since<FLY){const prev=S[sc-1].gold; prev.forEach(id=>{if(!SD.gold.includes(id)&&!SD.dim.includes(id)) addCountry(id,1,dimList,0.38*(1-seg(since,0,FLY)));});}
+  } else if(sc===7){
+    // Gulf states: Saudi, UAE, Qatar, Bahrain, Kuwait, Oman as thin white outlines, drawn on
+    ['682','784','634','048','414','512'].forEach(id=>addCountry(id,draw,goldList,1));
+  } else if(sc===8){
+    addCountry('682',draw,goldList,1);
+  } else if(sc===0){
+    addCountry('682',eo(seg(t,2.6,4.6)),goldList,1);
+  }
+  // draw order: dim first
+  setPaths(G.dim,dimList); setPaths(G.gold,goldList);
+  G.gold.setAttribute('stroke-width',sc===7?2:2.6);
+
+  // Hormuz ticked line (no width number)
+  const hz=[];
+  if(sc===3){
+    const a=proj(56.5,26.2), b=proj(56.5,27.05);
+    const g=eo(seg(since,1.2,3.2));
+    const x1=a.x+(b.x-a.x)*g, y1=a.y+(b.y-a.y)*g;
+    let d=`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    const L=Math.hypot(b.x-a.x,b.y-a.y), nx=-(b.y-a.y)/L, ny=(b.x-a.x)/L;
+    for(let k=0;k<=12;k++){const u=k/12; if(u>g)break; const px=a.x+(b.x-a.x)*u,py=a.y+(b.y-a.y)*u,tl=k%4===0?18:9; d+=`M${(px-nx*tl).toFixed(1)} ${(py-ny*tl).toFixed(1)}L${(px+nx*tl).toFixed(1)} ${(py+ny*tl).toFixed(1)}`;}
+    hz.push({d,a:{opacity:1}});
+  }
+  setPaths(G.hz,hz);
+
+  // reticles: points only, never outlines, for disputed areas; also the lock at Hormuz centre
+  const ret=[];
+  const retAt=(lon,lat,t0)=>{const p=proj(lon,lat); if(!p.vis)return; const u=eo(seg(since,t0,t0+0.6)); if(u<=0)return;
+    const r=lerp(130,54,u), b=r*0.45; const x=p.x,y=p.y; const a=0.9*u;
+    const d=`M${x-r} ${y-r+b}V${y-r}H${x-r+b}M${x+r-b} ${y-r}H${x+r}V${y-r+b}M${x+r} ${y+r-b}V${y+r}H${x+r-b}M${x-r+b} ${y+r}H${x-r}V${y+r-b}M${x-9} ${y}H${x+9}M${x} ${y-9}V${y+9}`;
+    ret.push({d,a:{opacity:a}});};
+  if(sc===5) retAt(35.2,31.8,1.0);
+  if(sc===6) retAt(35.5,33.89,1.0);
+  if(sc===3) retAt(56.4,26.6,0.9);
+  if(sc===0) {} // no lock-on in the opening: the scan wipe is the opening move
+  setPaths(G.ret,ret);
+
+  // scale bar: km per pixel at the screen centre
+  const surf=(dist-1)*R; const kmPerPx=2*surf*Math.tan(FOV*D2R/2)/H;
+  let km=5; for(const k of [10,20,50,100,200,500,1000,2000,5000]){ if(k/kmPerPx>=130){km=k;break;} km=k; }
+  const pxL=km/kmPerPx; const sb=`M64 ${H-206}H${64+pxL}M64 ${H-218}V${H-194}M${64+pxL} ${H-218}V${H-194}`;
+  setPaths(G.sbar,[{d:sb,a:{opacity:.85*seg(t,1.2,2)}}]);
+  $('i_scale').textContent=`${km.toLocaleString('en')} KM`; $('i_scale').style.bottom='160px'; $('i_scale').style.left=(64+pxL+16)+'px'; $('i_scale').style.opacity=seg(t,1.2,2);
+  $('i_alt').textContent=`ALT ${(Math.round(c.alt/10)*10).toLocaleString('en')} KM`; $('i_alt').style.opacity=seg(t,0.8,1.6);
+  $('i_utc').textContent=utcStr(t); $('i_utc').style.opacity=seg(t,0.8,1.6);
+  $('i_cred').style.opacity=seg(t,1.2,2)*0.9;
+
+  // flight scan line
+  const sl=$('scan');
+  if(sc>=1 && c.tf>0&&c.tf<1){ sl.style.top=(lerp(0,H,c.tf)).toFixed(0)+'px'; sl.style.opacity=.55*Math.sin(Math.PI*c.tf);} else sl.style.opacity=0;
+
+  // reading (one per screen, amber)
+  const rv=$('rv'),rs=$('rs');
+  let rvText='',isNum=false,rvOp=1;
+  if(sc===0){rvText='24';isNum=true;rvOp=seg(t,1.1,1.5);}
+  else if(sc===4){const u=eo(seg(t,38.6,40.4));rvText=String(Math.round(150*u));isNum=true;rvOp=seg(t,36.8+0.5,36.8+1.0)*(t<40.4?0.62+0.2*u:1);}
+  else if(sc===8){rvText='نلتقي بكرة';rvOp=seg(t,76.4+0.3,76.4+0.9);}
+  else {rvText=SD.head; rvOp=seg(since,0.3,0.8);}
+  rv.textContent=rvText; rv.className=isNum?'':'ar';
+  rs.textContent = sc===0?'ساعة':(sc===4?'مليون دولار':SD.sub);
+  $('read').style.opacity=rvOp;
+  // outro: fade reading at the very end only after the line
+  // strip
+  const st=stripAt(t); const el=$('strip');
+  if(st&&t>1.1){el.textContent=st.text; el.style.opacity=st.a; el.style.display='block';} else {el.style.opacity=0;}
+}
+window.render=render;
+window.TEXTS=function(t){render(t);const out=[];const add=(id,el,pass)=>{if(!el||+getComputedStyle(el).opacity<0.5||!el.textContent.trim())return;const r=el.getBoundingClientRect();out.push({id,text:el.textContent,x0:r.left,y0:r.top,x1:r.right,y1:r.bottom,...(pass?{pass:true}:{})});};
+ add('read',$('rv'),(t>=38.6&&t<40.45));add('readsub',$('rs'),false);add('strip',$('strip'),true);['i_alt','i_utc','i_scale','i_cred'].forEach(k=>add(k,$(k),true));return out;};
+render(0);
+window.READY=true;
+</script>
+</body>
+</html>
