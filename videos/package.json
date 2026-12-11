@@ -8,11 +8,21 @@
     "render": "npx videowright render"
   },
   "dependencies": {
-    "videowright": "^0.4.1"
+    "d3-geo": "^3.1.2",
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "videowright": "^0.4.1",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "1.63.0",
+    "@types/d3-geo": "^3.1.1",
+    "@types/three": "^0.187.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
+    "playwright": "1.63.0",
+    "playwright-core": "1.63.0",
     "typescript": "^7.0.2",
     "vitest": "^3.2.7"
   }
