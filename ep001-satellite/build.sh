@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 # One command: sh build.sh   (needs the Lemo-Opuscar library at $LIB, Node, ffmpeg, Python venv of the library)
-LIB="${LIB:-/root/lemo-opuscar}"
+LIB="$(cd "${LIB:-/root/lemo-opuscar}" && pwd)" || { echo "LIB not found" >&2; exit 1; }
 P="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$P/out"
 cd "$LIB" || exit 1

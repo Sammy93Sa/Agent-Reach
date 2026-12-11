@@ -275,7 +275,7 @@ function render(t){
   // outro: fade reading at the very end only after the line
   // strip
   const st=stripAt(t); const el=$('strip');
-  if(st&&t>1.1){el.textContent=st.text; el.style.opacity=st.a; el.style.display='block';} else {el.style.opacity=0;}
+  if(st){el.textContent=st.text; el.style.opacity=st.a; el.style.display='block';} else {el.style.opacity=0;}
 }
 window.render=render;
 window.TEXTS=function(t){render(t);const out=[];const add=(id,el,pass)=>{if(!el||+getComputedStyle(el).opacity<0.5||!el.textContent.trim())return;const r=el.getBoundingClientRect();out.push({id,text:el.textContent,x0:r.left,y0:r.top,x1:r.right,y1:r.bottom,...(pass?{pass:true}:{})});};
