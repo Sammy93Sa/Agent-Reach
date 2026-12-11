@@ -301,7 +301,7 @@ export default defineSegment({
 			};
 		};
 
-		const captionHtml = (s: (typeof scenes)[number], rel: number) => {
+		const captionWords = (s: (typeof scenes)[number], rel: number) => {
 			// current chunk by time
 			const abs = s.chunks[0][0] + rel;
 			let chunk = s.chunks[0];
@@ -311,10 +311,19 @@ export default defineSegment({
 			const p = (abs - chunk[0]) / dur;
 			const shown = Math.max(1, Math.min(words.length, Math.ceil(p * words.length * 1.08)));
 			const keyHit = (w: string) => s.keys.some((k) => w.replace(/[،,.:؟?!"]/g, "").includes(k));
-			return words
-				.slice(0, shown)
-				.map((w) => `<span style="color:${keyHit(w) ? GOLD : "#fff"}">${w}</span>`)
-				.join(" ");
+			return words.slice(0, shown).map((w) => ({ w, key: keyHit(w) }));
+		};
+		// Build caption nodes with textContent (no HTML parsing of text).
+		const setCaption = (el: HTMLElement, items: { w: string; key: boolean }[]) => {
+			const nodes: Node[] = [];
+			items.forEach((it, i) => {
+				if (i > 0) nodes.push(document.createTextNode(" "));
+				const span = document.createElement("span");
+				span.style.color = it.key ? GOLD : "#fff";
+				span.textContent = it.w;
+				nodes.push(span);
+			});
+			el.replaceChildren(...nodes);
 		};
 
 		const frame = () => {
@@ -346,7 +355,7 @@ export default defineSegment({
 				marker.style.opacity = "0";
 			}
 			// captions
-			cap.innerHTML = captionHtml(scenes[sceneIdx], now - sceneT0);
+			setCaption(cap, captionWords(scenes[sceneIdx], now - sceneT0));
 			bar.style.width = `${Math.min(100, (now / END) * 100)}%`;
 			dot.style.opacity = String(0.55 + 0.45 * Math.abs(Math.sin(now * 3)));
 		};
