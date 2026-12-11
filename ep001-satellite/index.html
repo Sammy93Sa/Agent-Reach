@@ -209,7 +209,7 @@ function render(t){
   // previous scene's gold fades to dim during flight
   if(sc>=1 && sc<=4){
     SD.gold.forEach(id=>addCountry(id,draw,goldList,1));
-    SD.dim.forEach(id=>addCountry(id,1,dimList,0.38));
+    if(sc===2) SD.dim.forEach(id=>addCountry(id,1,dimList,0.38));   // Iraq shot: Iran stays as a dashed history line; no border network elsewhere
     if(sc>=2 && since<FLY){const prev=S[sc-1].gold; prev.forEach(id=>{if(!SD.gold.includes(id)&&!SD.dim.includes(id)) addCountry(id,1,dimList,0.38*(1-seg(since,0,FLY)));});}
   } else if(sc===7){
     // Gulf states: Saudi, UAE, Qatar, Bahrain, Kuwait, Oman as thin white outlines, drawn on
@@ -220,7 +220,7 @@ function render(t){
     addCountry('682',eo(seg(t,2.6,4.6)),goldList,1);
   }
   // draw order: dim first
-  setPaths(G.dim,dimList); setPaths(G.gold,goldList);
+  setPaths(G.dim,dimList); G.dim.setAttribute('stroke-dasharray','10 8'); setPaths(G.gold,goldList);
   G.gold.setAttribute('stroke-width',sc===7?2:2.6);
 
   // Hormuz ticked line (no width number)
