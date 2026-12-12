@@ -12,7 +12,7 @@ html,body{margin:0;background:#000;overflow:hidden}
 #stage{position:relative;width:1080px;height:1920px;background:#000;overflow:hidden}
 canvas#gl,svg#ov{position:absolute;left:0;top:0;width:1080px;height:1920px}
 .mono{font-family:'Plex Mono',monospace;font-size:24px;letter-spacing:.04em;color:rgba(255,255,255,.78);position:absolute;white-space:nowrap}
-#read{position:absolute;left:64px;top:150px;width:700px;color:#FFBE55}
+#read{position:absolute;left:64px;top:150px;width:700px;color:#FFBE55;text-shadow:0 0 14px rgba(0,0,0,.75),0 2px 4px rgba(0,0,0,.6)}
 #rv{font-family:'Barlow Condensed',sans-serif;font-weight:300;font-size:230px;line-height:.95;letter-spacing:-.01em;white-space:nowrap;direction:ltr}
 #rv.ar{font-family:'Cairo',sans-serif;font-weight:600;font-size:132px;line-height:1.1;direction:rtl;text-align:left}
 #rs{font-family:'Cairo',sans-serif;font-weight:600;font-size:44px;color:rgba(255,255,255,.82);margin-top:6px;direction:rtl;text-align:left}
@@ -106,7 +106,8 @@ const earth=new THREE.Mesh(new THREE.SphereGeometry(1,256,128),new THREE.ShaderM
  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
  void main(){vec3 c=texture2D(map,vUv).rgb;float l=dot(c,vec3(.299,.587,.114));
   vec3 g=vec3(pow(l,.92)*1.18);g=mix(g*.92,g,smoothstep(.1,.5,l));
-  vec3 col=mix(g,c*1.0,uCol);
+  vec3 cs=pow(c,vec3(1./2.2)); /* true colour: texture is decoded to linear, encode it back for display; the grey grade keeps its designed (dark) look */
+  vec3 col=mix(g,cs,uCol);
   vec3 V=normalize(cameraPosition-vP);float f=clamp(dot(vN,V),0.,1.);
   col*=mix(.28,1.,smoothstep(0.,.45,f));
   col+=(h(gl_FragCoord.xy+uT*37.)-.5)*.035;

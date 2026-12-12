@@ -250,8 +250,7 @@ export default defineSegment({
 			sceneIdx = i;
 			sceneT0 = now;
 			// camera target
-			const cur = camAt(now);
-			from = cur;
+			from = baseAt(now);
 			to = { lon: s.focus[0], lat: s.focus[1], zoom: s.zoom };
 			flyStart = now;
 			flyDur = i === 0 ? 3.6 : FLY;
@@ -290,15 +289,20 @@ export default defineSegment({
 			}
 		};
 
-		const camAt = (now: number): Cam => {
+		// Base pose (flight only) and sway are separate: a flight always starts from the base pose,
+		// so the sway (a pure function of time) stays continuous across scene cuts.
+		const baseAt = (now: number): Cam => {
 			const k = ease((now - flyStart) / flyDur);
 			const hop = Math.sin(Math.PI * k) * 0.16; // zoom out a little mid-flight
-			const sway = Math.sin(now * 0.45) * 0.6 * (1 - 0.5 * k);
 			return {
-				lon: lerp(from.lon, to.lon, k) + sway,
-				lat: lerp(from.lat, to.lat, k) + Math.cos(now * 0.37) * 0.25,
+				lon: lerp(from.lon, to.lon, k),
+				lat: lerp(from.lat, to.lat, k),
 				zoom: lerp(from.zoom, to.zoom, k) * (1 - hop),
 			};
+		};
+		const camAt = (now: number): Cam => {
+			const b = baseAt(now);
+			return { lon: b.lon + Math.sin(now * 0.45) * 0.45, lat: b.lat + Math.cos(now * 0.37) * 0.25, zoom: b.zoom };
 		};
 
 		const captionWords = (s: (typeof scenes)[number], rel: number) => {
@@ -382,6 +386,17 @@ export default defineSegment({
 	},
 
 	unmount() {
+		// Release GPU resources owned by the segment before dropping the renderer.
+		three?.scene.traverse((o) => {
+			const m = o as THREE.Mesh;
+			m.geometry?.dispose();
+			const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+			for (const mat of mats) {
+				(mat as THREE.MeshBasicMaterial).map?.dispose();
+				mat.dispose();
+			}
+		});
+		three?.textures.forEach((t) => t.dispose());
 		renderer?.dispose();
 		renderer = null;
 		three = null;
